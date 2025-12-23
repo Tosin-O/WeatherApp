@@ -11,7 +11,7 @@ import { WeatherData, getWeatherData } from './lib/weather';
 import { useGlobalContext } from './context/store';
 import { supabase } from './lib/supabase';
 
-// Dynamically import the map to avoid "window is not defined" error
+// Dynamically import the map to prevent "window is not defined" error
 const WeatherMap = dynamic(() => import('./components/WeatherMap'), {
   ssr: false,
   loading: () => <div className="h-full w-full bg-slate-200 dark:bg-slate-800 rounded-3xl animate-pulse"></div>
@@ -23,6 +23,9 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
+  // Mobile Sidebar State
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
   // State for location
   const [activeLocation, setActiveLocation] = useState<{ name: string, lat: number, lon: number } | null>(null);
   const [userLocation, setUserLocation] = useState<{ name: string, lat: number, lon: number } | null>(null);
@@ -31,7 +34,7 @@ export default function Home() {
   useEffect(() => {
     if (!navigator.geolocation) {
       setError('Geolocation not supported');
-      // Fallback to a default location if geolocation fails
+      // Fallback
       setActiveLocation({ name: 'London, UK', lat: 51.5074, lon: -0.1278 });
       return;
     }
@@ -48,7 +51,6 @@ export default function Home() {
       },
       (err) => {
         setError('Unable to retrieve location. Please search for a city.');
-        // Fallback
         setActiveLocation({ name: 'London, UK', lat: 51.5074, lon: -0.1278 });
       }
     );
@@ -84,6 +86,7 @@ export default function Home() {
       
       const { latitude, longitude, name, country } = geoData.results[0];
       setActiveLocation({ name: `${name}, ${country}`, lat: latitude, lon: longitude });
+      setIsSidebarOpen(false); // Close sidebar on mobile after search
     } catch (err: any) {
       setError(err.message);
       setLoading(false);
@@ -104,7 +107,6 @@ export default function Home() {
     if (error) {
       alert('Error saving city');
     } else {
-      // Force reload to update sidebar list (simple way)
       window.location.reload(); 
     }
   };
@@ -120,16 +122,24 @@ export default function Home() {
 
   return (
     <main className="flex h-screen max-h-screen overflow-hidden bg-slate-100 dark:bg-slate-950">
-      {/* Sidebar */}
+      
+      {/* Sidebar with Mobile Controls */}
       <Sidebar 
         currentLocation={userLocation || {name: 'Detecting...', lat:0, lon:0}} 
         onCitySelect={setActiveLocation} 
         onSaveCurrentCity={handleSaveCity}
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
       />
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col h-full overflow-y-auto px-6 py-4 md:px-10 md:py-6 scrollbar-hide">
-        <Topbar onSearch={handleSearch} />
+      <div className="flex-1 flex flex-col h-full overflow-y-auto px-4 py-4 md:px-10 md:py-6 scrollbar-hide">
+        
+        {/* Topbar with Mobile Menu Trigger */}
+        <Topbar 
+          onSearch={handleSearch} 
+          onMenuClick={() => setIsSidebarOpen(true)}
+        />
         
         {error && <div className="bg-red-100 text-red-700 p-4 rounded-xl mb-6">{error}</div>}
         
